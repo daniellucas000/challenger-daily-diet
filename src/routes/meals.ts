@@ -28,7 +28,7 @@ export async function mealsRoutes(app: FastifyInstance) {
         return response.status(201).send()
     })
 
-    app.put('/', async (request, response) => {
+    app.put('/:id', async (request, response) => {
         const createMealsBodySchema = z.object({
             name: z.string(),
             description: z.string(),
@@ -43,7 +43,7 @@ export async function mealsRoutes(app: FastifyInstance) {
             name,
             description,
             date,
-            isOnDiet: isOnDiet,
+            is_on_diet: isOnDiet,
         }) 
 
         return response.status(201).send()
@@ -81,5 +81,38 @@ export async function mealsRoutes(app: FastifyInstance) {
         await knex('meals').where({ id }).delete()
 
         return response.status(201).send()
+    })
+
+    app.get('/metrics', async (request) => {
+        const userId = request.cookies.sessionId
+
+        const meals = await knex('meals')
+            .where({ user_id: userId })
+            .orderBy('date', 'asc')
+
+        const totalMeals = meals.length
+        const totalOnDiet = meals.filter(meal => meal.is_on_diet).length
+        const totalOffDiet = meals.filter(meal => !meal.is_on_diet).length
+
+        let bestSequence = 0
+        let currentSequence = 0
+
+        for (const meal of meals) {
+            if (meal.is_on_diet) {
+            currentSequence++
+            if (currentSequence > bestSequence) {
+                bestSequence = currentSequence
+            }
+            } else {
+                currentSequence = 0
+            }
+        }
+
+        return {
+            totalMeals,
+            totalOnDiet,
+            totalOffDiet,
+            bestOnDietSequence: bestSequence,
+        }
     })
 }
